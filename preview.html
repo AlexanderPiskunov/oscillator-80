@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ОСЦИЛЛЯТОР-80</title>
+<style>
+* { box-sizing:border-box }
+body {
+  margin:0; min-height:100vh; padding:24px;
+  background:#171b19;
+  color:#b8c2ad;
+  font-family: "Courier New", monospace;
+  display:flex; justify-content:center; align-items:center;
+}
+.device {
+  width:900px; max-width:100%;
+  padding:22px;
+  background:linear-gradient(145deg,#77796e,#41443e);
+  border:5px solid #252923;
+  border-radius:12px;
+  box-shadow:0 20px 60px #000, inset 0 2px 5px #aaa;
+}
+.header {
+  display:flex; justify-content:space-between;
+  align-items:center; border-bottom:2px solid #292d27;
+  padding-bottom:14px; margin-bottom:18px;
+}
+h1 { font-size:24px; letter-spacing:4px; color:#e0d9bd }
+.serial {font-size:11px;color:#c4c0a9}
+.screen {
+  background:#07150e; border:10px solid #292d29;
+  border-radius:14px; padding:8px;
+  box-shadow:inset 0 0 25px #000,0 3px 8px #222;
+  position:relative;
+}
+canvas {
+  display:block;width:100%;height:230px;
+}
+.screen-label {
+  display:flex;justify-content:space-between;
+  font-size:10px;color:#75a477;padding:4px;
+}
+.controls {
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:12px;margin-top:18px;
+}
+.panel {
+  background:#393d36;padding:13px;
+  border:1px solid #252a24;border-radius:4px;
+  box-shadow:inset 0 1px 3px #888;
+}
+.panel h3 {
+  font-size:12px;letter-spacing:2px;
+  color:#e0d4ae;border-bottom:1px solid #64685a;
+  padding-bottom:8px;margin:0 0 13px;
+}
+label {display:block;font-size:10px;margin:12px 0 5px}
+input[type=range] {width:100%;accent-color:#c49c50}
+select,button {
+  background:#252923;color:#d4d0b9;
+  border:1px solid #77796b;padding:8px;
+  font-family:inherit;width:100%;
+}
+button {cursor:pointer}
+button:active {background:#66734e}
+.led {
+  display:inline-block;width:9px;height:9px;
+  border-radius:50%;background:#df3622;
+  box-shadow:0 0 8px #e33;margin-right:6px;
+}
+.led.on {background:#8cdd64;box-shadow:0 0 9px #8f6}
+.status {font-size:10px;margin-top:12px}
+.keyboard {
+  display:flex;gap:5px;margin-top:17px;
+  flex-wrap:wrap;
+}
+.key {
+  flex:1;min-width:45px;height:65px;
+  background:#d3d0bd;color:#24271f;
+  border:2px solid #77776d;border-radius:3px;
+  display:flex;align-items:end;justify-content:center;
+  padding-bottom:7px;cursor:pointer;
+  font-weight:bold;
+}
+.key.active {background:#91a66d;transform:translateY(2px)}
+.footer {
+  margin-top:17px;border-top:2px solid #292d27;
+  padding-top:12px;display:flex;
+  justify-content:space-between;font-size:10px;
+}
+@media(max-width:600px){
+  body{padding:8px}
+  .controls{grid-template-columns:repeat(2,1fr)}
+  h1{font-size:17px}
+}
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="header">
+    <div>
+      <h1>ОСЦИЛЛЯТОР-80</h1>
+      <div class="serial">СИНТЕЗАТОР ЗВУКОВОЙ ЧАСТОТЫ</div>
+    </div>
+    <div class="serial">СССР · НИИ-80<br>ПРИБОР № 00842</div>
+  </div>
+
+  <div class="screen">
+    <canvas id="scope" width="900" height="230"></canvas>
+    <div class="screen-label">
+      <span>КАНАЛ А / 1V</span>
+      <span id="frequency">440 ГЦ</span>
+      <span>РАЗВЁРТКА: AUTO</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="panel">
+      <h3>ГЕНЕРАТОР</h3>
+      <label>ФОРМА СИГНАЛА</label>
+      <select id="wave">
+        <option value="sine">СИНУС</option>
+        <option value="square">МЕАНДР</option>
+        <option value="sawtooth">ПИЛА</option>
+        <option value="triangle">ТРЕУГОЛЬНИК</option>
+      </select>
+      <label>ЧАСТОТА: <span id="freqVal">440</span> ГЦ</label>
+      <input id="freq" type="range" min="40" max="1200" value="440">
+      <label>ГРОМКОСТЬ</label>
+      <input id="volume" type="range" min="0" max="100" value="35">
+    </div>
+
+    <div class="panel">
+      <h3>ФИЛЬТР</h3>
+      <label>ЧАСТОТА СРЕЗА</label>
+      <input id="cutoff" type="range" min="100" max="10000" value="5000">
+      <label>РЕЗОНАНС</label>
+      <input id="resonance" type="range" min="0" max="20" value="1">
+      <label>ТИП ФИЛЬТРА</label>
+      <select id="filterType">
+        <option value="lowpass">НИЗКИЕ ЧАСТОТЫ</option>
+        <option value="highpass">ВЫСОКИЕ ЧАСТОТЫ</option>
+        <option value="bandpass">ПОЛОСОВОЙ</option>
+      </select>
+    </div>
+
+    <div class="panel">
+      <h3>ОГИБАЮЩАЯ ADSR</h3>
+      <label>ATTACK</label>
+      <input id="attack" type="range" min="0.01" max="2" step=".01" value=".05">
+      <label>DECAY</label>
+      <input id="decay" type="range" min=".01" max="2" step=".01" value=".2">
+      <label>SUSTAIN</label>
+      <input id="sustain" type="range" min="0" max="1" step=".01" value=".7">
+      <label>RELEASE</label>
+      <input id="release" type="range" min=".01" max="3" step=".01" value=".3">
+    </div>
+
+    <div class="panel">
+      <h3>УПРАВЛЕНИЕ</h3>
+      <button id="power">ВКЛЮЧИТЬ ПИТАНИЕ</button>
+      <div class="status">
+        <p><span class="led" id="led"></span><span id="state">ПИТАНИЕ ВЫКЛ.</span></p>
+        <p>ГЕНЕРАТОР: <span id="genState">STOP</span></p>
+        <p>КАНАЛ: А</p>
+        <p>НАПРЯЖЕНИЕ: 220V</p>
+      </div>
+      <button id="panic" style="margin-top:8px">СБРОС</button>
+    </div>
+  </div>
+
+  <div class="keyboard" id="keyboard"></div>
+
+  <div class="footer">
+    <span>ГОСТ 80-2026</span>
+    <span>ЛАБОРАТОРИЯ ЭЛЕКТРОАКУСТИКИ</span>
+    <span>СДЕЛАНО В СССР</span>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let audio, master, filter, analyser;
+let powered = false;
+let voices = {};
+let baseFreq = 440;
+
+const notes = [
+  ["A","KeyA",440],["S","KeyS",493.88],
+  ["D","KeyD",523.25],["F","KeyF",587.33],
+  ["G","KeyG",659.25],["H","KeyH",698.46],
+  ["J","KeyJ",783.99],["K","KeyK",880],
+  ["L","KeyL",987.77]
+];
+
+function initAudio(){
+  if(audio) return;
+  audio = new AudioContext();
+  master = audio.createGain();
+  filter = audio.createBiquadFilter();
+  analyser = audio.createAnalyser();
+  analyser.fftSize = 2048;
+
+  filter.connect(master);
+  master.connect(analyser);
+  analyser.connect(audio.destination);
+
+  master.gain.value = 0;
+  updateFilter();
+}
+
+function updateFilter(){
+  if(!filter) return;
+  filter.type = $("filterType").value;
+  filter.frequency.value = +$("cutoff").value;
+  filter.Q.value = +$("resonance").value;
+}
+
+function startNote(name, freq){
+  if(!powered || voices[name]) return;
+  const now = audio.currentTime;
+  const osc = audio.createOscillator();
+  const env = audio.createGain();
+
+  osc.type = $("wave").value;
+  osc.frequency.value = freq;
+
+  const peak = +$("volume").value / 100;
+  const attack = +$("attack").value;
+  const decay = +$("decay").value;
+  const sustain = +$("sustain").value;
+
+  env.gain.setValueAtTime(0,now);
+  env.gain.linearRampToValueAtTime(peak,now+attack);
+  env.gain.linearRampToValueAtTime(
+    peak*sustain,now+attack+decay
+  );
+
+  osc.connect(env);
+  env.connect(filter);
+  osc.start();
+
+  voices[name]={osc,env};
+  $("genState").textContent="RUN";
+  $("frequency").textContent=Math.round(freq)+" ГЦ";
+}
+
+function stopNote(name){
+  const voice=voices[name];
+  if(!voice) return;
+  const now=audio.currentTime;
+  const release=+$("release").value;
+
+  voice.env.gain.cancelScheduledValues(now);
+  voice.env.gain.setTargetAtTime(0,now,release/4);
+  voice.osc.stop(now+release+0.1);
+  delete voices[name];
+
+  if(!Object.keys(voices).length)
+    $("genState").textContent="STOP";
+}
+
+$("power").onclick=async()=>{
+  initAudio();
+  if(audio.state==="suspended") await audio.resume();
+  powered=!powered;
+  master.gain.setTargetAtTime(
+    powered ? 0.8 : 0,
+    audio.currentTime,.04
+  );
+  $("led").classList.toggle("on",powered);
+  $("state").textContent=powered?"ПИТАНИЕ ВКЛ.":"ПИТАНИЕ ВЫКЛ.";
+  $("power").textContent=powered?"ВЫКЛЮЧИТЬ ПИТАНИЕ":"ВКЛЮЧИТЬ ПИТАНИЕ";
+  if(!powered) Object.keys(voices).forEach(stopNote);
+};
+
+$("panic").onclick=()=>{
+  Object.keys(voices).forEach(stopNote);
+};
+
+$("freq").oninput=e=>{
+  baseFreq=+e.target.value;
+  $("freqVal").textContent=baseFreq;
+  $("frequency").textContent=baseFreq+" ГЦ";
+};
+
+["cutoff","resonance","filterType"].forEach(id=>{
+  $(id).oninput=updateFilter;
+});
+
+function createKeyboard(){
+  notes.forEach(([label,code,freq])=>{
+    const key=document.createElement("div");
+    key.className="key";
+    key.textContent=label;
+    key.dataset.code=code;
+    key.onpointerdown=e=>{
+      e.preventDefault();
+      startNote(code,freq);
+      key.classList.add("active");
+    };
+    key.onpointerup=()=>{stopNote(code);key.classList.remove("active")};
+    key.onpointerleave=()=>{stopNote(code);key.classList.remove("active")};
+    $("keyboard").appendChild(key);
+  });
+}
+createKeyboard();
+
+document.addEventListener("keydown",e=>{
+  if(e.repeat) return;
+  const n=notes.find(x=>x[1]===e.code);
+  if(n){
+    startNote(n[1],n[2]);
+    document.querySelector(`[data-code="${n[1]}"]`)?.classList.add("active");
+  }
+});
+document.addEventListener("keyup",e=>{
+  const n=notes.find(x=>x[1]===e.code);
+  if(n){
+    stopNote(n[1]);
+    document.querySelector(`[data-code="${n[1]}"]`)?.classList.remove("active");
+  }
+});
+
+const canvas=$("scope");
+const ctx=canvas.getContext("2d");
+const data=new Uint8Array(2048);
+
+function draw(){
+  requestAnimationFrame(draw);
+  ctx.fillStyle="#07150e";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle="#173c27";
+  ctx.lineWidth=1;
+  for(let x=0;x<canvas.width;x+=30){
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,230);ctx.stroke();
+  }
+  for(let y=0;y<230;y+=23){
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(900,y);ctx.stroke();
+  }
+
+  ctx.strokeStyle="#75c982";
+  ctx.lineWidth=2;
+  ctx.shadowBlur=9;
+  ctx.shadowColor="#4aff78";
+  ctx.beginPath();
+
+  if(analyser && powered){
+    analyser.getByteTimeDomainData(data);
+    for(let i=0;i<900;i++){
+      const index=Math.floor(i*data.length/900);
+      const y=data[index]/255*230;
+      if(i===0)ctx.moveTo(i,y);
+      else ctx.lineTo(i,y);
+    }
+  } else {
+    ctx.moveTo(0,115);
+    for(let i=0;i<900;i++){
+      ctx.lineTo(i,115+Math.sin(i*.025)*1.5);
+    }
+  }
+  ctx.stroke();
+  ctx.shadowBlur=0;
+
+  ctx.fillStyle="#73a77d";
+  ctx.font="11px monospace";
+  ctx.fillText("CH1",10,17);
+}
+draw();
+</script>
+</body>
+</html>
